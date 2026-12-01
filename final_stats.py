@@ -82,6 +82,17 @@ def stage_effect(stage: dict[str, Any]) -> dict[str, float]:
             'fisher_p': float(p_value)}
 
 
+def stage_leave_one_out(matches: pd.DataFrame) -> dict[str, float]:
+    """Compute the pooled knockout-minus-group gap omitting each season."""
+    high = matches['home_goals'] + matches['away_goals'] >= 3
+    counts = matches.assign(high=high).groupby(['season', 'stage'])['high']
+    seasons = counts.agg(['sum', 'size']).unstack('stage')
+    remaining = seasons.sum() - seasons
+    rates = remaining['sum'] / remaining['size']
+    gaps = rates['Knockout'] - rates['Group']
+    return gaps.to_dict()
+
+
 def trend_analysis(seasons: pd.DataFrame, iterations: int = 20000,
                    seed: int = 163) -> dict[str, Any]:
     """Fit a descriptive season trend with a two-sided permutation check.
@@ -94,7 +105,7 @@ def trend_analysis(seasons: pd.DataFrame, iterations: int = 20000,
     data = validate_seasons(seasons)
     if len(data) < 3:
         raise ValueError('At least three seasons are required')
-    x = np.arange(len(data), dtype=float)
+    x = data['season'].str[:4].to_numpy(dtype=float)
     y = data['mean_goals'].to_numpy(dtype=float)
     regression = linregress(x, y)
     x_centered = x - x.mean()

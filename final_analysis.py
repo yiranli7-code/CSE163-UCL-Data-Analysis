@@ -18,7 +18,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from final_stats import (player_table, stage_effect, trend_analysis,
+from final_stats import (player_table, stage_effect, stage_leave_one_out,
+                         trend_analysis,
                          validate_full_matches, validate_seasons)
 
 plt.switch_backend('Agg')
@@ -44,12 +45,12 @@ def first_existing(*paths: str) -> Path:
 
 def set_axes(ax: Any, title: str, ylabel: str = '') -> None:
     """Apply a restrained, consistent figure design."""
-    ax.set_title(title, fontsize=12, loc='left', weight='bold', pad=13)
-    ax.set_ylabel(ylabel, fontsize=9)
+    ax.set_title(title, fontsize=16, loc='left', weight='bold', pad=13)
+    ax.set_ylabel(ylabel, fontsize=15)
     ax.spines[['top', 'right']].set_visible(False)
     ax.grid(axis='y', color='#DCE3EA', alpha=.75)
     ax.set_axisbelow(True)
-    ax.tick_params(axis='both', labelsize=8)
+    ax.tick_params(axis='both', labelsize=15)
 
 
 def export(name: str) -> None:
@@ -71,14 +72,15 @@ def plot_players(players: pd.DataFrame) -> None:
             label='Assists')
     ax.set_yticks(y, frame['player'])
     ax.invert_yaxis()
-    set_axes(ax, 'Career goal contributions | five-player UEFA snapshot',
+    set_axes(ax, 'Career contributions in the UEFA snapshot',
              'Goals plus assists')
     ax.set_ylabel('')
-    ax.set_xlabel('UEFA-listed career events', fontsize=9)
+    ax.set_xlabel('UEFA-listed career events', fontsize=15)
     ax.legend(frameon=False, loc='lower right')
     for i, number in enumerate(frame['contributions']):
-        ax.text(number + 2, i, str(int(number)), va='center', fontsize=9)
+        ax.text(number + 2, i, str(int(number)), va='center', fontsize=15)
     ax.set_xlim(0, max(frame['contributions']) + 29)
+    ax.set_xticks([0, 50, 100, 150, 200])
     export('01_career_contributions.png')
 
     known = frame.dropna(subset=['appearances']).copy()
@@ -87,16 +89,17 @@ def plot_players(players: pd.DataFrame) -> None:
     y = np.arange(len(known))
     width = .33
     ax.barh(y - width / 2, known['goals_per_appearance'], width,
-            color=TEAL, label='Goals / appearance')
+            color=TEAL, label='Goals')
     ax.barh(y + width / 2,
             known['contributions_per_appearance'], width,
-            color=GOLD, label='(Goals + assists) / appearance')
+            color=GOLD, label='Goals + assists')
     ax.set_yticks(y, known['player'])
-    ax.set_xlabel('Rate per listed appearance, not per 90 minutes',
-                  fontsize=9)
-    set_axes(ax, 'Opportunity-adjusted comparison | available n = 3')
-    ax.legend(loc='lower right', frameon=False)
-    ax.set_xlim(0, 1.35)
+    ax.set_xlabel('Events per listed appearance', fontsize=15)
+    set_axes(ax, 'Goals and contributions per listed appearance')
+    ax.set_ylim(-1.3, len(known) - .5)
+    ax.legend(loc='lower center', ncol=2, frameon=False)
+    ax.set_xlim(0, 1.2)
+    ax.set_xticks([0, .25, .5, .75, 1.0])
     export('02_appearance_rates.png')
 
 
@@ -105,24 +108,40 @@ def plot_peaks(peaks: pd.DataFrame) -> None:
     chosen = peaks.sort_values(['goals', 'player']).copy()
     chosen['label'] = chosen['player'].str.split().str[-1] + ' | ' + \
         chosen['season']
-    fig, ax = plt.subplots(figsize=(9, 4.7))
+    fig, (ax, timeline) = plt.subplots(1, 2, figsize=(9, 4.9),
+                                       width_ratios=[1.05, 1])
     y = np.arange(len(chosen))
     colors = [BLUE if n == 'Cristiano Ronaldo' else GRAY
               for n in chosen['player']]
     ax.barh(y, chosen['goals'], color=colors)
     ax.set_yticks(y, chosen['label'])
     ax.set_xlim(0, 20)
-    ax.set_xlabel('Goals in selected documented UCL season', fontsize=9)
-    set_axes(ax, 'Documented elite seasons | intentionally selective')
+    ax.set_xlabel('Goals in selected season')
+    set_axes(ax, 'Selected seasons')
     for i, value in enumerate(chosen['goals']):
-        ax.text(value + .2, i, str(int(value)), va='center', fontsize=8)
+        ax.text(value + .2, i, str(int(value)), va='center', fontsize=15)
+
+    ronaldo = chosen.loc[chosen['player'] == 'Cristiano Ronaldo']
+    years = ronaldo['season'].str[:4].astype(int)
+    timeline.scatter(years, ronaldo['goals'], s=58, color=BLUE)
+    for year, goals in zip(years, ronaldo['goals']):
+        timeline.annotate(str(goals), (year, goals), xytext=(0, 8),
+                          textcoords='offset points', ha='center')
+    timeline.set_xticks(range(years.min(), years.max() + 1, 3))
+    timeline.tick_params(axis='x', rotation=35)
+    timeline.set_xlim(years.min() - 1, years.max() + 1)
+    timeline.set_ylim(0, 20)
+    timeline.set_yticks([0, 5, 10, 15, 20])
+    ax.set_xticks([0, 5, 10, 15, 20])
+    timeline.set_xlabel('Season starting year')
+    set_axes(timeline, 'Ronaldo by year', 'Goals')
     export('03_selected_peak_seasons.png')
 
 
 def plot_seasons(seasons: pd.DataFrame, slope: float) -> None:
     """Plot observed goals-per-match means with a descriptive linear fit."""
     seasons = validate_seasons(seasons)
-    x = np.arange(len(seasons))
+    x = seasons['season'].str[:4].to_numpy(dtype=int)
     y = seasons['mean_goals'].to_numpy()
     line = y.mean() + slope * (x - x.mean())
     fig, ax = plt.subplots(figsize=(9, 4.5))
@@ -130,11 +149,12 @@ def plot_seasons(seasons: pd.DataFrame, slope: float) -> None:
             label='Observed goal rate')
     ax.plot(x, line, '--', color=GOLD, linewidth=1.9,
             label='Exploratory linear trend')
-    ax.set_xticks(x, seasons['season'].str.slice(0, 4), rotation=45)
+    ax.set_xticks(x[::2])
+    ax.set_xlabel('Season starting year')
     ax.set_ylim(2.55, 3.50)
-    set_axes(ax, 'UCL goals per match | 2011/12–2023/24',
+    set_axes(ax, 'Mean goals per match by season',
              'Match goals (season mean)')
-    ax.legend(frameon=False, loc='upper left')
+    ax.legend(frameon=False, loc='upper left', fontsize=13)
     export('04_season_goal_trend.png')
 
 
@@ -146,33 +166,30 @@ def plot_stage(stats: dict[str, float]) -> None:
                   color=[BLUE, TEAL], width=.47)
     for rect, value in zip(bars, vals):
         ax.text(rect.get_x() + rect.get_width() / 2, value + .7,
-                f'{value:.1f}%', ha='center', fontsize=11, weight='bold')
+                f'{value:.1f}%', ha='center', fontsize=15, weight='bold')
     ax.set_ylim(0, 70)
-    set_axes(ax, 'Three-plus-goal match frequency | by stage',
+    set_axes(ax, 'Matches with three or more goals',
              'Share of games (%)')
     export('05_stage_goal_frequency.png')
 
 
 def plot_model(model: dict[str, Any]) -> None:
     """Make discrimination and baseline comparisons visually explicit."""
-    names = ['Accuracy', 'F1']
-    fitted = [model['test_accuracy'], model['test_f1']]
-    baseline = [model['baseline_accuracy'], model['baseline_f1']]
+    names = ['Accuracy', 'F1', 'ROC-AUC']
+    fitted = [model['test_accuracy'], model['test_f1'], model['test_roc_auc']]
+    baseline = [model['baseline_accuracy'], model['baseline_f1'], .5]
     x = np.arange(len(names))
-    fig, ax = plt.subplots(figsize=(9, 3.9))
-    w = .28
+    fig, ax = plt.subplots(figsize=(9, 4))
+    w = .32
     ax.bar(x - w / 2, fitted, w, color=BLUE,
            label=model.get('model_label', 'Selected model'))
-    ax.bar(x + w / 2, baseline, w, color=GOLD,
-           label='Majority-class baseline')
+    ax.bar(x + w / 2, baseline, w, color=GOLD, label='Majority baseline')
     ax.set_xticks(x, names)
-    ax.set_ylim(0, .9)
-    set_axes(ax, 'Held-out performance | baseline comparison',
-             'Evaluation metric')
-    ax.legend(frameon=False)
-    ax.text(.02, .92, f"ROC-AUC: {model['test_roc_auc']:.3f} "
-            '(near chance)', transform=ax.transAxes, fontsize=10,
-            weight='bold')
+    ax.set_ylim(0, 1)
+    set_axes(ax, 'Performance on the two held-out seasons', 'Score')
+    ax.legend(frameon=False, loc='upper right')
+    for bars in ax.containers:
+        ax.bar_label(bars, fmt='%.3f', padding=3, fontsize=15)
     export('06_model_baseline.png')
 
 
@@ -192,6 +209,9 @@ def load_stage_metrics() -> dict[str, Any]:
                 'season_cluster_bootstrap_95': [
                     source['season_bootstrap']['ci_low'],
                     source['season_bootstrap']['ci_high']],
+                'iid_bootstrap_95': [source['bootstrap']['ci_low'],
+                                     source['bootstrap']['ci_high']],
+                'cramers_v': source['chi_square']['cramers_v'],
                 'chi_square': source['chi_square']['chi2'],
                 'chi_square_p': source['chi_square']['p']}
     path = first_existing('supporting_data/stage_summary.json')
@@ -213,6 +233,10 @@ def load_model_metrics() -> dict[str, Any]:
                     'train': data['sample_sizes']['train'],
                     'validation': data['sample_sizes']['validation'],
                     'test': data['sample_sizes']['test'],
+                    **{k: test[k] for k in (
+                        'tn', 'fp', 'fn', 'tp', 'specificity',
+                        'predicted_high', 'predicted_lower',
+                        'predicted_high_share') if k in test},
                     'test_accuracy': test['accuracy'],
                     'test_precision': test['precision'],
                     'test_recall': test['recall'],
@@ -226,6 +250,8 @@ def load_model_metrics() -> dict[str, Any]:
 
 def create_all() -> dict[str, Any]:
     """Run checks, save figures and write a machine-readable results file."""
+    plt.rcParams.update({'font.size': 15, 'axes.labelsize': 15,
+                         'legend.fontsize': 14})
     seasons = pd.read_csv(first_existing('outputs/season_summary.csv',
                                          'season_summary.csv',
                                          'supporting_data/season_summary.csv'))
@@ -243,9 +269,12 @@ def create_all() -> dict[str, Any]:
     fixture_paths = [ROOT / 'data/matches_2011_2024.csv',
                      ROOT / 'matches_2011_2024.csv']
     raw_present = False
+    stage_sensitivity = {}
     for path in fixture_paths:
         if path.exists():
-            validate_full_matches(pd.read_csv(path), cleaned)
+            matches = pd.read_csv(path)
+            validate_full_matches(matches, cleaned)
+            stage_sensitivity = stage_leave_one_out(matches)
             raw_present = True
             break
     stage_stats = stage_effect(stage)
@@ -257,7 +286,9 @@ def create_all() -> dict[str, Any]:
     plot_model(model)
     report = {'fixture_level_reconciled': raw_present,
               'data_source': 'project repository or exact small snapshots',
-              'stage': stage_stats, 'trend': trend,
+              'stage': {**stage_stats, **stage,
+                        'leave_one_season_out': stage_sensitivity},
+              'trend': trend,
               'model': model,
               'players': player_table(players).replace(
                   {np.nan: None}).to_dict(orient='records')}

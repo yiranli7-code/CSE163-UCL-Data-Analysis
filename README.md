@@ -1,94 +1,58 @@
-# CSE 163 — Cristiano Ronaldo's Champions League Legacy
+# Cristiano Ronaldo’s Champions League Legacy
 
-**Part 3 review package | Autumn 2026**  
-**Authors:** Rodrigo Li and Larry Zhang  
-**Public team repository:** https://github.com/yiranli7-code/CSE163-UCL-Data-Analysis  
-**Course deadline:** Friday, December 11, 2026, 11:59 p.m. Pacific  
-**Submission format:** Export the reviewed Word report to PDF; include the public GitHub repository link in the PDF. The code stays in GitHub, not as a Gradescope code upload for Part 3.
+CSE 163, Autumn 2026 · Rodrigo Li and Larry Zhang
 
-## Scope and integrity
+We compare five UEFA career records and nine selected player-seasons, then analyze 1,619 main-draw Champions League fixtures from 2011–12 through 2023–24. The player tables and fixture archive have different units and coverage. The prediction target is three or more combined goals in a fixture.
 
-This folder is a **Part 3 extension** designed for review and incorporation into the existing team GitHub repository; it is **not** a reconstructed clone. Do not delete or replace the existing project's `collect_openfootball.py`, `eda.py`, `model.py`, `test_eda.py`, `test_model.py`, the original 13 `cl.txt` inputs, or its data files. The existing repository is the authoritative source for the full 1,619-match dataset. The supplied `supporting_data/` tables are small exact snapshots of checked-in team outputs read on November 23, 2026. They permit regenerating the new figures offline, but do not by themselves certify original match-by-match parsing. `final_results.json` records whether the full fixture-level reconciliation actually ran.
+## Run the project
 
-**Dataset distinction:** player-level career goals, assists and appearances are *UEFA-derived snapshots*; match-level season, scoring and classifier results are *OpenFootball-derived*. They must not be merged by matching on player: the match dataset does not contain historic player-level minutes or assists. The machine-learning classifier predicts whether a full UCL match has 3+ goals, **not Ronaldo's next-season goal count**.
-
-## Contents of this Part 3 supplement
-
-- The editable report draft is distributed separately; review all 12 required rubric sections before PDF submission.
-- `requirements.txt`: dependencies for the supplement and full repository pipeline.
-- `final_stats.py`: pure validation/statistics functions: season identities, player exposure metrics, stage effect and Fisher test, permutation-checked seasonal trend, and raw-fixture reconciliation.
-- `final_analysis.py`: runnable report pipeline; writes six titled figures and numeric results using existing team tables when present.
-- `test_final_stats.py`: 13 deterministic unit tests for statistical formulas, missing-data handling, input validation and fixture reconciliation.
-- `supporting_data/season_summary.csv`: exact 13-season team output snapshot.
-- `supporting_data/players_uefa_2026_11_12.csv`: exact five-player team snapshot.
-- `supporting_data/verified_peak_seasons.csv`: exact selected player-season records from the team's Part 2 work.
-- `supporting_data/stage_summary.json`: exact aggregate table and uncertainty output values copied from the team's EDA artifacts.
-- `supporting_data/model_metrics.json`: exact held-out model results copied from the team's model artifact.
-- `final_figures/`: six figures generated programmatically and embedded in the Word draft.
-- `final_outputs/final_results.json`: final numeric artifact; `fixture_level_reconciled` is false in the standalone package and automatically true if the original fixture file is present and passes identity checks.
-
-## Reproduce this Part 3 extension offline
-
-Use Python 3.10 or newer. From the folder containing `final_analysis.py`:
+Use **Python 3.12**. The final report was reproduced with Python 3.12.14 and the package versions in `requirements.txt`. The source data are included. After installing the dependencies, the analysis runs offline. From a terminal on macOS or Linux:
 
 ```bash
-python -m pip install -r requirements.txt
-python final_analysis.py
-python -m unittest test_final_stats -v
-python -m flake8 final_stats.py final_analysis.py test_final_stats.py --max-line-length 79
-```
-
-The script reads its data from paths relative to the **script file**, so it runs from any working directory. Figures appear in `final_figures/`, results in `final_outputs/`. A fixed `numpy` random seed makes the 20,000-permutation sensitivity check reproducible. The test file does not access the internet or require original UCL fixtures.
-
-## Full repository reproduction and additional fixture-level audit
-
-The `part3-final` branch includes the new scripts and small reference tables alongside the original Part 2 code and data. The reproduction commands generate `final_figures/` and `final_outputs/` locally. The dependency list includes the original repository requirements. From that repository root:
-
-```bash
+git clone https://github.com/yiranli7-code/CSE163-UCL-Data-Analysis.git
+cd CSE163-UCL-Data-Analysis
+python3.12 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 python collect_openfootball.py --local-root source_openfootball
 python eda.py
 python model.py
 python final_analysis.py
 python -m unittest discover -p 'test_*.py' -v
-python -m flake8 collect_openfootball.py eda.py model.py test_eda.py test_model.py make_report.py final_stats.py final_analysis.py test_final_stats.py --max-line-length 100
+python -m flake8 *.py
 ```
 
-When `data/matches_2011_2024.csv` exists, `final_analysis.py` independently reconciles fixture counts and goal totals with all 13 season summaries; it raises an error if they disagree. Check that `final_outputs/final_results.json` contains `"fixture_level_reconciled": true` in the final repository run.
+For the downloaded project ZIP, open a terminal in its extracted project folder and start at the virtual-environment command. On Windows, use `py -3.12 -m venv .venv` and activate with `.venv\Scripts\Activate.ps1` in PowerShell. For lint on Windows use `python -m flake8 --exclude=.venv,.git,__pycache__ .`.
 
-## Original repository modules (preserve these)
+## Files
 
-- `collect_openfootball.py`: parses the 13 original OpenFootball season files, verifies fixture counts, and writes the match CSV.
-- `eda.py`: prepares and validates player and match data, builds pre-match features, computes exploratory statistics, and generates the original EDA figures and outputs.
-- `model.py`: fits logistic regression and random forest with chronological training, validation and test partitions, and writes the model metrics.
-- `test_eda.py`: original parser and EDA unit/integration tests.
-- `test_model.py`: original chronological partition and model smoke tests.
-- `make_report.py`: regenerates the historical Part 2 EDA PDF; not needed to generate the final Part 3 figures or to export the reviewed Word report.
+| File | Purpose |
+| --- | --- |
+| `collect_openfootball.py` | Reads the 13 local season texts, checks the match and group counts, and writes `data/matches_2011_2024.csv`. |
+| `eda.py` | Validates fixtures, derives team form using strictly earlier dates, computes EDA and stage statistics, and produces the eight EDA figures. |
+| `model.py` | Selects among six settings on validation F1, refits, scores the later seasons and writes predictions, metrics and training-form summaries. |
+| `final_stats.py` | Computes player rates, checks season totals, estimates stage and trend effects and repeats estimates after omitting individual seasons. |
+| `final_analysis.py` | Reconciles fixtures to season summaries and writes the six final figures and the machine-readable results. |
+| `test_eda.py` | Parser, missingness, date order, season reset, bootstrap and archive checks. |
+| `test_model.py` | Chronological splits, estimator training, confusion counts, single-class handling and isolation of the training summary. |
+| `test_final_stats.py` | Synthetic statistical and reconciliation checks, including unequal season sizes and gaps between calendar years. |
+| `make_report.py` | Optional generator for the historical Part 2 report. Running `python make_report.py` rebuilds `eda.pdf` from the current EDA and model outputs. |
+| `source_openfootball/`, `data/` | Original season text and license, dated UEFA tables, parsed fixtures and the separately transcribed 2023–24 pilot. Source notes and checksums accompany the data. |
+| `outputs/`, `figures/` | Match-level and seasonal summaries, model outputs and EDA graphics. |
+| `final_outputs/`, `final_figures/` | Final numerical results and figures embedded in the Part 3 report. |
+| `supporting_data/`, root-level CSV/JSON/PNG copies | Historical project snapshots. The full pipeline above uses the subdirectory inputs and regenerates its outputs. |
 
-The original `data/`, `source_openfootball/`, `outputs/`, and `figures/` directories should be retained. Run the full reproduction commands before submission. The standalone Part 3 package passed all 13 tests, figure generation, syntax compilation, and flake8 with the default 79-character limit on the author's Mac (November 23, 2026). The author also completed the full integrated run on November 23, 2026: all 37 tests passed, full-repository flake8 passed at 100 characters, all three new modules passed default flake8, and fixture-level reconciliation was true. The model selected in the author's full run was logistic regression (C=1.0), with test accuracy 0.5321, F1 0.6852 and ROC-AUC 0.4947; majority baseline F1 was 0.6985. Earlier snapshots selected random forest; selection may vary across library versions. The final figure uses the selected model's name rather than a fixed label. The reference model artifacts reflect the author's run (Python 3.14, scikit-learn 1.9.1). Re-run after changes and use the same environment when reproducing the final report. The supplemental scripts are formatted to a maximum of 79 characters per line; the full-repository example retains the earlier 100-character setting. Use the course's required lint configuration if it differs.
+## Reproduce individual report results
 
-## Figures and reproducibility reference
+| Report item | Where to find it |
+| --- | --- |
+| Figures 1 and 2, career totals and rates | `final_figures/01_career_contributions.png`, `02_appearance_rates.png` and the `players` array in `final_outputs/final_results.json`. Only three players have appearances. |
+| Figure 3, selected campaigns | `final_figures/03_selected_peak_seasons.png` and `data/verified_peak_seasons.csv`. The Ronaldo panel uses numeric starting years. |
+| Table 1, features by eventual outcome | `outputs/training_form_by_outcome.csv` contains means, medians, quartiles and group sizes for the 975 training fixtures. |
+| Figure 4, stage association | `final_figures/05_stage_goal_frequency.png` and the `stage` object in the final JSON. Differences and bootstrap endpoints are proportions. Multiply by 100 for percentage points. |
+| Figure 5 and Table 2, test performance | `final_figures/06_model_baseline.png` and `outputs/model_metrics.json`. In `outputs/test_predictions.csv`, cross-tabulate `high_scoring` (observed) with `predicted_high` (predicted). Class 1 means 3+ goals. |
+| Figure 6, season trend | `final_figures/04_season_goal_trend.png`, `outputs/season_summary.csv` and the `trend` object in the final JSON. |
 
-1. `01_career_contributions.png` — selected career goals and assists; no claim of post-2011-only totals.
-2. `02_appearance_rates.png` — per-appearance rates for only the three players with denominators; no per-90 estimate.
-3. `03_selected_peak_seasons.png` — selected documented player seasons, including two outside the match sample; not a full census.
-4. `04_season_goal_trend.png` — 13-season average goals/game with exploratory fitted line.
-5. `05_stage_goal_frequency.png` — observed percentage of games with 3+ goals by stage.
-6. `06_model_baseline.png` — test-sample accuracy/F1 for the validation-selected classifier vs majority baseline; AUC reported separately.
+The full run reconciles **1,619 fixtures and 4,809 goals**, with 975/218/218 eligible fixtures in the training, validation and test sets. In the pinned environment, validation selects a depth-four random forest. It calls 216 of 218 test fixtures high-scoring, identifies 2 of 101 lower-scoring fixtures and has ROC-AUC 0.473. An earlier software environment selected logistic regression (ROC-AUC 0.495). Both runs found weak discrimination. Use the pinned versions and `outputs/model_metrics.json` for the Part 3 report.
 
-**Quality controls:** Each figure's title, caption, source and interpretation appear in the report. No unknown appearance denominator is imputed. Season-level permutation testing is a sensitivity diagnostic, not proof of independent seasons or a causal trend. The existing project tests are not duplicated; they must still be run in the original repository.
-
-## Before submission (author review required)
-
-1. Confirm each UEFA-listed player total and historical peak-season line against the original cited UEFA pages on the final submission date.
-2. Have Rodrigo and Larry verify the original proposal wording, actual time/work allocation, any TA feedback, and the scope of consultations/AI assistance. Do not invent contributions or hours.
-3. Run the **full** commands above inside the original repository, not only against the small snapshots. Resolve `flake8` findings there; the original repo previously noted flake8 was unavailable during its build.
-4. Read the Word report and adjust any highlighted author-review fields. Export the final reviewed `.docx` to PDF. Verify 11-point or larger fonts, non-single spacing, page numbering, the 15-page report-body limit, title/caption for each visual, and the public GitHub link.
-5. Commit the additional `.py` modules and generated figures to the public team repository only after both teammates review them. Gradescope requires the **PDF** final report.
-
-## References
-
-- Team repository: https://github.com/yiranli7-code/CSE163-UCL-Data-Analysis
-- OpenFootball Champions League (CC0): https://github.com/openfootball/champions-league
-- UEFA historical rankings: https://www.uefa.com/uefachampionsleague/history/rankings/players/goals_scored/
-- Dixon, M. J., & Coles, S. G. (1997). *Modelling Association Football Scores and Inefficiencies in the Football Betting Market*, Journal of the Royal Statistical Society C, 46(2), 265–280. https://doi.org/10.1111/1467-9876.00065
+The assignment requires the Part 3 **PDF** on Gradescope. The archived `eda.pdf` is the Part 2 submission.

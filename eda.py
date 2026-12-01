@@ -128,6 +128,8 @@ def stage_test(matches: pd.DataFrame) -> dict[str, Any]:
     observed = contingency.to_numpy()
     if np.any(observed.sum(axis=0) == 0):
         return {'valid': False, 'reason': 'Outcome has a zero margin'}
+    if np.any(observed.sum(axis=1) == 0):
+        return {'valid': False, 'reason': 'Stage has a zero margin'}
     chi2, p, _, expected = chi2_contingency(observed, correction=False)
     adequate = bool(np.all(expected >= 5))
     total = int(observed.sum())
@@ -285,12 +287,13 @@ def season_graphs(seasons: pd.DataFrame) -> None:
     subset = seasons.loc[seasons['player'] == 'Cristiano Ronaldo'].copy()
     subset = subset.sort_values('season')
     fig, ax = plt.subplots(figsize=(8, 4.1))
-    ax.plot(subset['season'], subset['goals'], marker='o', markersize=7,
-            linewidth=2.5, color=COLORS[0])
+    years = subset['season'].str[:4].astype(int)
+    ax.scatter(years, subset['goals'], s=60, color=COLORS[0])
+    ax.set_xticks(years)
     ax.set_ylim(0, max(subset['goals']) + 3)
     ax.set_ylabel('Goals')
-    ax.set_xlabel('Selected Ronaldo seasons (not consecutive)')
-    ax.set_title('Ronaldo selected campaign peaks; uneven year gaps')
+    ax.set_xlabel('Season starting year')
+    ax.set_title('Goals in four selected Ronaldo seasons')
     ax.grid(axis='y', alpha=0.25)
     save_figure(FIGURES / 'fig4_ronaldo_peak_seasons.png')
 

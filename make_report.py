@@ -295,10 +295,9 @@ def make_report() -> None:
     add(figure('fig4_ronaldo_peak_seasons.png',
                '<b>Figure 4.</b> Ronaldo’s four highlighted seasons scored '
                '8, 17, 16 and 12 goals, respectively.',
-               'The line connects only preselected 2007/08, 2013/14, '
-               '2015/16 and 2016/17 campaigns. Uneven gaps and excluded '
-               'seasons prevent a continuous career-trend interpretation; '
-               'unavailable assists are not assumed to be zero.', 186))
+               'Points mark the starting years of the four selected '
+               'campaigns. Blank years contain no observations in this '
+               'table, so we cannot infer a career trend.', 186))
     page()
 
     # Page 5 - 13-season match distributions.

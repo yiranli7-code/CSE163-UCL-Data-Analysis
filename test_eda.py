@@ -106,10 +106,12 @@ class ProjectTests(unittest.TestCase):
         self.assertTrue(np.isnan(row['home_gf_prior']))
 
     def test_stage_counts_and_null(self: ProjectTests) -> None:
-        """Malformed empty outcome margin prevents chi-square inference."""
+        """An empty outcome or stage margin prevents chi-square inference."""
         all_low = prepare_matches(self.fixtures)
         all_low['high_scoring'] = 0
         self.assertFalse(stage_test(all_low)['valid'])
+        one_stage = prepare_matches(self.fixtures).assign(stage='Group')
+        self.assertFalse(stage_test(one_stage)['valid'])
 
     def test_bootstrap_reproducible(self: ProjectTests) -> None:
         """The bootstrap interval is deterministic with a fixed seed."""

@@ -10,7 +10,8 @@ import unittest
 
 import pandas as pd
 
-from final_stats import (player_table, stage_effect, trend_analysis,
+from final_stats import (player_table, stage_effect, stage_leave_one_out,
+                         trend_analysis,
                          validate_full_matches, validate_seasons)
 
 
@@ -81,6 +82,17 @@ class FinalStatisticsTests(unittest.TestCase):
         self.assertAlmostEqual(result['risk_difference'], -.5)
         self.assertGreaterEqual(result['fisher_p'], 0.)
 
+    def test_stage_omission_pools_remaining_fixtures(self) -> None:
+        """Use fixture counts when the two remaining seasons differ in size."""
+        matches = pd.DataFrame({
+            'season': ['A', 'A', 'B', 'B', 'B', 'C', 'C'],
+            'stage': ['Group', 'Knockout', 'Group', 'Group', 'Knockout',
+                      'Group', 'Knockout'],
+            'home_goals': [3, 0, 3, 3, 3, 0, 0], 'away_goals': 0})
+        gaps = stage_leave_one_out(matches)
+        self.assertAlmostEqual(gaps['A'], .5 - 2 / 3)
+        self.assertAlmostEqual(gaps['B'], -.5)
+
     def test_bad_stage_counts(self) -> None:
         """Successes cannot exceed the number of matches."""
         with self.assertRaises(ValueError):
@@ -93,6 +105,12 @@ class FinalStatisticsTests(unittest.TestCase):
         b = trend_analysis(self.seasons, iterations=200, seed=19)
         self.assertEqual(a, b)
         self.assertAlmostEqual(a['slope_goals_per_game_per_season'], 1.)
+
+    def test_trend_uses_year_gaps(self) -> None:
+        """Skipping a season keeps the correct unit of goals per year."""
+        data = self.seasons.assign(season=['2010-11', '2012-13', '2014-15'])
+        result = trend_analysis(data, iterations=15)
+        self.assertAlmostEqual(result['slope_goals_per_game_per_season'], .5)
 
     def test_negative_iterations(self) -> None:
         """Reject an invalid randomization sample count."""
